@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local isolated Supabase test workdir, CLI temp state, & hosting cache
+.supabase-test-workdir/
+supabase/.temp/
+.supabase/.temp/
+.expo-verify-dist/
+.vercel/
+.netlify/

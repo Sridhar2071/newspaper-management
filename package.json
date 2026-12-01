@@ -3,20 +3,42 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "expo": "~58.1.0",
+    "expo-linking": "~58.0.17",
+    "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-url-polyfill": "^4.0.0",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "jest --verbose",
+    "test:unit": "jest tests/unit --verbose",
+    "test:workflows": "jest tests/workflows --verbose",
+    "test:integration": "node scripts/run-integration-tests.mjs",
+    "test:guards": "node --test tests/integration/safetyGuard.test.mjs",
+    "db:test:init": "node scripts/init-local-test-db.mjs",
+    "db:e2e:seed": "node scripts/seed-local-e2e.mjs",
+    "start:e2e": "node scripts/start-expo-local.mjs",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "lint": "expo lint"
   },
   "private": true
 }

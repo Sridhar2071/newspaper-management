@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "newspaper",
+    "name": "Newspaper Management",
     "slug": "newspaper",
     "version": "1.0.0",
+    "scheme": "newspaper",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,6 +11,9 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.newspaper.management",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -19,7 +23,11 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }

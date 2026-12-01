@@ -1,0 +1,159 @@
+appId: host.exp.exponent
+env:
+  CUSTOMER_NAME: "E2E Test Subscriber"
+  CUSTOMER_MOBILE: "9799900001"
+  START_DATE: "2026-10-15"
+  EXPO_LINK: "exp://127.0.0.1:8081"
+---
+# End-to-End Admin Workflows on Physical Android Phone via Expo Go
+# IMPORTANT: Run ONLY via `npm run test:e2e` against the isolated local Supabase stack (127.0.0.1:54321)
+# and `npm run start:e2e` (which disables .env.local via EXPO_NO_DOTENV=1).
+
+- openLink: "${EXPO_LINK}"
+
+# Dismiss Expo Go's first-run developer menu onboarding overlay if shown
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
+
+# Wait for the app to finish loading Metro bundle & checking session
+- extendedWaitUntil:
+    visible: "Admin Sign In|Key Overview"
+    timeout: 45000
+
+# Since Expo Go does not use clearState: true, sign out cleanly if a previous session remained active
+- runFlow:
+    when:
+      visible: "Key Overview"
+    commands:
+      - tapOn: "Settings"
+      - tapOn: "Sign Out"
+      - assertVisible: "Sign out from the Admin session on this device\\?"
+      - tapOn:
+          text: "Sign Out|SIGN OUT"
+          below: "Sign out from the Admin session on this device\\?"
+      - extendedWaitUntil:
+          visible: "Admin Sign In"
+          timeout: 15000
+
+# 1. Admin Login (synthetic local test Admin only)
+- assertVisible: "Admin Sign In"
+- tapOn: "admin@example.com"
+- inputText: "${TEST_ADMIN_EMAIL}"
+- tapOn: "Enter password"
+- inputText: "${TEST_ADMIN_PASSWORD}"
+- hideKeyboard
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "Key Overview"
+    timeout: 20000
+
+# 2. Add Customer with Rolling Subscription Start Date (1+ full month ago so pending period exists)
+- tapOn: "Customers"
+- tapOn: "Add"
+- assertVisible: "Add Customer"
+- tapOn: "e.g. Rohan Verma"
+- inputText: "${CUSTOMER_NAME}"
+- tapOn: "10-digit mobile number"
+- inputText: "${CUSTOMER_MOBILE}"
+- tapOn: "e.g. B-12"
+- inputText: "A-101"
+
+# Subscription Start Date is pre-filled with today's ISO date; target specifically the input below its label
+- scrollUntilVisible:
+    element: "Subscription Start Date \\*"
+    direction: DOWN
+- tapOn:
+    text: "\\d{4}-\\d{2}-\\d{2}"
+    below: "Subscription Start Date \\*"
+- eraseText: 12
+- inputText: "${START_DATE}"
+- hideKeyboard
+
+- scrollUntilVisible:
+    element: "e.g. Rosewood Lane"
+    direction: DOWN
+- tapOn: "e.g. Rosewood Lane"
+- inputText: "MG Road"
+- tapOn: "e.g. Green Park"
+- inputText: "Green Park"
+- hideKeyboard
+
+- scrollUntilVisible:
+    element: "Save Customer"
+    direction: DOWN
+- assertVisible: "E2E Test Delivery Boy"
+- tapOn: "Save Customer"
+
+# 3. Customer List & Details
+- extendedWaitUntil:
+    visible: "${CUSTOMER_NAME}"
+    timeout: 15000
+- tapOn: "Search by customer name or phone..."
+- inputText: "${CUSTOMER_MOBILE}"
+- hideKeyboard
+- assertVisible: "${CUSTOMER_NAME}"
+- tapOn: "View Details"
+- scrollUntilVisible:
+    element: "Subscription Start Date"
+    direction: DOWN
+- assertVisible: "${START_DATE}"
+
+# 4. Payments Dashboard & 5. Billing Settings (tap Billing Settings tile explicitly)
+- tapOn: "Payments"
+- assertVisible: "Payment Management"
+- tapOn: "Billing Settings"
+- assertVisible: "Global Subscription Amount"
+- scrollUntilVisible:
+    element: "Save Settings"
+    direction: DOWN
+- tapOn: "Save Settings"
+- extendedWaitUntil:
+    visible: "Billing Settings Saved"
+    timeout: 15000
+- tapOn: "OK"
+
+# 6. Customer Payments -> Dynamic Pending Chip -> Record Cash Payment
+- assertVisible: "Payment Management"
+- tapOn: "Customer Payments"
+- assertVisible: "Customer Payments"
+- tapOn: "Pending \\(\\d+\\)"
+- tapOn: "Search by customer name or phone..."
+- inputText: "${CUSTOMER_MOBILE}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Record Payment"
+    timeout: 15000
+- tapOn: "Record Payment"
+- assertVisible: "Billing Period"
+- tapOn: "Cash"
+- scrollUntilVisible:
+    element: "Confirm Payment"
+    direction: DOWN
+- tapOn: "Confirm Payment"
+- extendedWaitUntil:
+    visible: "Payment Recorded"
+    timeout: 15000
+- tapOn: "OK"
+
+# 7. Payment History
+- tapOn: "Go back"
+- assertVisible: "Payment Management"
+- tapOn: "Payment History"
+- assertVisible: "Payment History"
+- assertVisible: "${CUSTOMER_NAME}"
+
+# 8. Dashboard Quick Action ("View Reports") -> Reports & Analytics
+- tapOn: "Dashboard"
+- assertVisible: "Key Overview"
+- scrollUntilVisible:
+    element: "View Reports"
+    direction: DOWN
+- tapOn: "View Reports"
+- extendedWaitUntil:
+    visible: "Reports & Analytics"
+    timeout: 15000
+- tapOn: "Monthly Collection"
+- assertVisible: "Monthly Collection Report"
