@@ -21,17 +21,24 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
-# debug
+# debug & logs
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
 # macOS
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# local env files (exclude all .env* variants, allow sanitized .env.example)
+.env*
+!.env.example
+
+# local databases
+*.sqlite
+*.sqlite3
+*.db
 
 # typescript
 *.tsbuildinfo
