@@ -20,6 +20,8 @@ import {
   shiftBillingMonth,
 } from '@/utils/paymentUtils';
 
+const EMPTY_PAYMENT_RECORDS: PaymentRecord[] = [];
+
 export function usePaymentManagement(customerState: CustomerManagementState) {
   const {
     isAuthenticated,
@@ -43,6 +45,15 @@ export function usePaymentManagement(customerState: CustomerManagementState) {
 
   const mountedRef = useRef(true);
   const fetchSeqRef = useRef(0);
+  const wasAuthenticatedRef = useRef(false);
+
+  const visibleBillingSettings = isAuthenticated ? billingSettings : null;
+  const visiblePaymentRecords = isAuthenticated
+    ? paymentRecords
+    : EMPTY_PAYMENT_RECORDS;
+  const visibleLoading = isAuthenticated ? loading : false;
+  const visibleRefreshing = isAuthenticated ? refreshing : false;
+  const visibleError = isAuthenticated ? error : null;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -90,16 +101,17 @@ export function usePaymentManagement(customerState: CustomerManagementState) {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      wasAuthenticatedRef.current = false;
       fetchSeqRef.current += 1;
-      setBillingSettings(null);
-      setPaymentRecords([]);
-      setError(null);
-      setLoading(false);
-      setRefreshing(false);
       return;
     }
 
-    void loadSnapshot(billingSyncVersion > 0 ? 'refresh' : 'initial');
+    const mode =
+      !wasAuthenticatedRef.current || billingSyncVersion === 0
+        ? 'initial'
+        : 'refresh';
+    wasAuthenticatedRef.current = true;
+    void loadSnapshot(mode);
   }, [isAuthenticated, billingSyncVersion, loadSnapshot]);
 
   const refresh = useCallback(async () => {
@@ -110,11 +122,14 @@ export function usePaymentManagement(customerState: CustomerManagementState) {
   const selectedMonth = billingPeriod.month;
 
   const effectiveMonthlyAmount =
-    billingSettings?.monthlySubscriptionAmount ?? customerSnapshotRate ?? 0;
+    visibleBillingSettings?.monthlySubscriptionAmount ??
+    customerSnapshotRate ??
+    0;
 
   const paidPaymentRecords = useMemo(
-    () => paymentRecords.filter((record) => record.status === 'paid'),
-    [paymentRecords],
+    () =>
+      visiblePaymentRecords.filter((record) => record.status === 'paid'),
+    [visiblePaymentRecords],
   );
 
   const activeCustomersCount = useMemo(
@@ -126,11 +141,11 @@ export function usePaymentManagement(customerState: CustomerManagementState) {
     () =>
       buildRollingPaymentItems(
         customers,
-        paymentRecords,
+        visiblePaymentRecords,
         effectiveMonthlyAmount,
         getTodayIsoDate(),
       ),
-    [customers, paymentRecords, effectiveMonthlyAmount],
+    [customers, visiblePaymentRecords, effectiveMonthlyAmount],
   );
 
   const monthlySummary = useMemo(
@@ -210,14 +225,14 @@ export function usePaymentManagement(customerState: CustomerManagementState) {
   return {
     selectedYear,
     selectedMonth,
-    billingSettings,
+    billingSettings: visibleBillingSettings,
     effectiveMonthlyAmount,
-    loading,
-    refreshing,
-    error,
+    loading: visibleLoading,
+    refreshing: visibleRefreshing,
+    error: visibleError,
     refresh,
     paymentRecords: paidPaymentRecords,
-    rawPaymentRecords: paymentRecords,
+    rawPaymentRecords: visiblePaymentRecords,
     monthlyPaymentItems,
     monthlySummary,
     availableBillingKeys,

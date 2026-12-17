@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -41,21 +41,19 @@ export function CustomerRequestCard({
   );
   const [startDateError, setStartDateError] = useState<string | undefined>();
 
-  useEffect(() => {
-    const hasValidSelection = deliveryBoys.some(
-      (boy) => boy.id === selectedDeliveryBoyId,
-    );
-    if (!hasValidSelection && deliveryBoys.length > 0) {
-      const preferredAvailable = deliveryBoys.some(
-        (boy) => boy.id === request.preferredDeliveryBoyId,
-      );
-      setSelectedDeliveryBoyId(
-        preferredAvailable
-          ? request.preferredDeliveryBoyId
-          : (deliveryBoys[0]?.id ?? ''),
-      );
-    }
-  }, [deliveryBoys, request.preferredDeliveryBoyId, selectedDeliveryBoyId]);
+  const hasValidSelection = deliveryBoys.some(
+    (boy) => boy.id === selectedDeliveryBoyId,
+  );
+  const preferredAvailable = deliveryBoys.some(
+    (boy) => boy.id === request.preferredDeliveryBoyId,
+  );
+  const effectiveSelectedDeliveryBoyId = hasValidSelection
+    ? selectedDeliveryBoyId
+    : deliveryBoys.length > 0
+      ? preferredAvailable
+        ? request.preferredDeliveryBoyId
+        : (deliveryBoys[0]?.id ?? '')
+      : '';
 
   const isBusy = processingAction !== null;
 
@@ -123,7 +121,7 @@ export function CustomerRequestCard({
         ) : (
           <DeliveryBoySelector
             deliveryBoys={deliveryBoys}
-            selectedId={selectedDeliveryBoyId}
+            selectedId={effectiveSelectedDeliveryBoyId}
             onSelect={(boyId) => {
               if (!isBusy) {
                 setSelectedDeliveryBoyId(boyId);
@@ -162,15 +160,15 @@ export function CustomerRequestCard({
               );
               return;
             }
-            onApprove(request.id, selectedDeliveryBoyId, trimmedStart);
+            onApprove(request.id, effectiveSelectedDeliveryBoyId, trimmedStart);
           }}
-          disabled={isBusy || !selectedDeliveryBoyId}
+          disabled={isBusy || !effectiveSelectedDeliveryBoyId}
           accessibilityRole="button"
           accessibilityLabel={`Approve ${request.fullName}`}
           android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
           style={[
             styles.approveButton,
-            (isBusy || !selectedDeliveryBoyId) && styles.buttonDisabled,
+            (isBusy || !effectiveSelectedDeliveryBoyId) && styles.buttonDisabled,
           ]}
         >
           {processingAction === 'approve' ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppIcon } from '@/components/AppIcon';
@@ -18,25 +18,44 @@ export function DeliveryTrackingRow({
   record,
   onMarkStatus,
 }: DeliveryTrackingRowProps) {
-  const [editingMissedNote, setEditingMissedNote] = useState(false);
-  const [noteText, setNoteText] = useState(record?.note ?? '');
+  const recordKey = `${record?.id ?? ''}|${record?.status ?? ''}|${record?.note ?? ''}`;
+  const [missedEditor, setMissedEditor] = useState<{
+    recordKey: string;
+    editing: boolean;
+    note: string;
+  }>(() => ({
+    recordKey,
+    editing: false,
+    note: record?.note ?? '',
+  }));
 
-  useEffect(() => {
-    setNoteText(record?.note ?? '');
-    setEditingMissedNote(false);
-  }, [record?.id, record?.note, record?.status]);
+  const isCurrentRecordEditor = missedEditor.recordKey === recordKey;
+  const editingMissedNote = isCurrentRecordEditor
+    ? missedEditor.editing
+    : false;
+  const noteText = isCurrentRecordEditor
+    ? missedEditor.note
+    : (record?.note ?? '');
 
   const currentStatus = record?.status;
   const isDelivered = currentStatus === 'delivered';
   const isMissed = currentStatus === 'missed';
 
   const handlePressMissed = () => {
-    setEditingMissedNote(true);
+    setMissedEditor({
+      recordKey,
+      editing: true,
+      note: isCurrentRecordEditor ? missedEditor.note : (record?.note ?? ''),
+    });
   };
 
   const handleSaveMissed = () => {
     onMarkStatus('missed', noteText);
-    setEditingMissedNote(false);
+    setMissedEditor({
+      recordKey,
+      editing: false,
+      note: noteText,
+    });
   };
 
   return (
@@ -90,14 +109,26 @@ export function DeliveryTrackingRow({
           <Text style={styles.editorLabel}>Optional note for missed delivery</Text>
           <TextInput
             value={noteText}
-            onChangeText={setNoteText}
+            onChangeText={(text) =>
+              setMissedEditor({
+                recordKey,
+                editing: true,
+                note: text,
+              })
+            }
             placeholder="e.g. Gate locked / Customer out of station"
             placeholderTextColor={COLORS.textMuted}
             style={styles.noteInput}
           />
           <View style={styles.editorActions}>
             <Pressable
-              onPress={() => setEditingMissedNote(false)}
+              onPress={() =>
+                setMissedEditor({
+                  recordKey,
+                  editing: false,
+                  note: noteText,
+                })
+              }
               style={styles.editorCancelBtn}
             >
               <Text style={styles.editorCancelText}>Cancel</Text>

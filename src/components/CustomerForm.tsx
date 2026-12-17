@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -95,15 +95,8 @@ export function CustomerForm({
   const [errors, setErrors] = useState<CustomerFormErrors>({});
   const submittingRef = useRef(false);
 
-  useEffect(() => {
-    if (!values.deliveryBoyId && deliveryBoys.length > 0) {
-      setValues((prev) =>
-        prev.deliveryBoyId
-          ? prev
-          : { ...prev, deliveryBoyId: deliveryBoys[0]?.id ?? '' },
-      );
-    }
-  }, [deliveryBoys, values.deliveryBoyId]);
+  const selectedDeliveryBoyId =
+    values.deliveryBoyId || deliveryBoys[0]?.id || '';
 
   const updateField = <K extends keyof CustomerFormValues>(
     field: K,
@@ -128,7 +121,11 @@ export function CustomerForm({
     }
 
     onDismissSubmitError?.();
-    const validationErrors = validateCustomerForm(values);
+    const submissionValues: CustomerFormValues = {
+      ...values,
+      deliveryBoyId: selectedDeliveryBoyId,
+    };
+    const validationErrors = validateCustomerForm(submissionValues);
     if (hasValidationErrors(validationErrors)) {
       setErrors(validationErrors);
       return;
@@ -136,7 +133,7 @@ export function CustomerForm({
 
     submittingRef.current = true;
     try {
-      await onSubmit(values);
+      await onSubmit(submissionValues);
     } finally {
       submittingRef.current = false;
     }
@@ -272,7 +269,7 @@ export function CustomerForm({
           ) : (
             <DeliveryBoySelector
               deliveryBoys={deliveryBoys}
-              selectedId={values.deliveryBoyId}
+              selectedId={selectedDeliveryBoyId}
               onSelect={(id) => {
                 if (!submitting) {
                   updateField('deliveryBoyId', id);

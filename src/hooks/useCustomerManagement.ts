@@ -32,6 +32,11 @@ interface UseCustomerManagementOptions {
   adminProfileId?: string | null;
 }
 
+const EMPTY_CUSTOMERS: Customer[] = [];
+const EMPTY_REQUESTS: CustomerRegistrationRequest[] = [];
+const EMPTY_DELIVERY_BOYS: readonly DeliveryBoy[] = [];
+const EMPTY_CREDENTIAL_STATUSES: Record<string, CustomerCredentialStatus> = {};
+
 export function useCustomerManagement(
   options: UseCustomerManagementOptions = {},
 ) {
@@ -42,7 +47,7 @@ export function useCustomerManagement(
   const [allDeliveryBoys, setAllDeliveryBoys] = useState<readonly DeliveryBoy[]>(
     [],
   );
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [monthlySubscriptionAmount, setMonthlySubscriptionAmount] = useState<
@@ -62,12 +67,32 @@ export function useCustomerManagement(
   const monthlyAmountRef = useRef<number | null>(null);
   const assignSeqByCustomerRef = useRef<Record<string, number>>({});
 
-  customersRef.current = customers;
-  allDeliveryBoysRef.current = allDeliveryBoys;
+  const visibleCustomers = isAuthenticated ? customers : EMPTY_CUSTOMERS;
+  const visibleRequests = isAuthenticated ? requests : EMPTY_REQUESTS;
+  const visibleAllDeliveryBoys = isAuthenticated
+    ? allDeliveryBoys
+    : EMPTY_DELIVERY_BOYS;
+  const visibleMonthlySubscriptionAmount = isAuthenticated
+    ? monthlySubscriptionAmount
+    : null;
+  const visibleCredentialStatuses = isAuthenticated
+    ? credentialStatusesByCustomerId
+    : EMPTY_CREDENTIAL_STATUSES;
+  const visibleCredentialsFeatureAvailable = isAuthenticated
+    ? credentialsFeatureAvailable
+    : false;
+  const visibleError = isAuthenticated ? error : null;
+  const visibleLoading = isAuthenticated ? loading : false;
+  const visibleRefreshing = isAuthenticated ? refreshing : false;
+
+  useEffect(() => {
+    customersRef.current = visibleCustomers;
+    allDeliveryBoysRef.current = visibleAllDeliveryBoys;
+  }, [visibleCustomers, visibleAllDeliveryBoys]);
 
   const deliveryBoys = useMemo(
-    () => allDeliveryBoys.filter((boy) => boy.isActive !== false),
-    [allDeliveryBoys],
+    () => visibleAllDeliveryBoys.filter((boy) => boy.isActive !== false),
+    [visibleAllDeliveryBoys],
   );
 
   const loadSnapshot = useCallback(
@@ -129,20 +154,48 @@ export function useCustomerManagement(
       primaryRouteByBoyRef.current = {};
       assignSeqByCustomerRef.current = {};
       monthlyAmountRef.current = null;
-      setMonthlySubscriptionAmount(null);
-      setCustomers([]);
-      setRequests([]);
-      setAllDeliveryBoys([]);
-      setCredentialStatusesByCustomerId({});
-      setCredentialsFeatureAvailable(false);
-      setError(null);
-      setLoading(false);
-      setRefreshing(false);
       return;
     }
 
-    void loadSnapshot('initial');
-  }, [isAuthenticated, loadSnapshot]);
+    let active = true;
+    const seq = ++fetchSeqRef.current;
+
+    void (async () => {
+      try {
+        const [result, credResult] = await Promise.all([
+          fetchCustomerModuleSnapshot(),
+          fetchCustomerCredentialStatuses(),
+        ]);
+        if (!active || !mountedRef.current || fetchSeqRef.current !== seq) {
+          return;
+        }
+
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+
+        setError(null);
+        primaryRouteByBoyRef.current = result.data.primaryRouteIdByBoyId;
+        monthlyAmountRef.current = result.data.monthlySubscriptionAmount;
+        setMonthlySubscriptionAmount(result.data.monthlySubscriptionAmount);
+        setAllDeliveryBoys(result.data.allDeliveryBoys);
+        setCustomers(result.data.customers);
+        setRequests(result.data.requests);
+        setCredentialsFeatureAvailable(credResult.supported);
+        setCredentialStatusesByCustomerId(credResult.byCustomerId);
+      } finally {
+        if (active && mountedRef.current && fetchSeqRef.current === seq) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   const refresh = useCallback(async () => {
     await loadSnapshot('refresh');
@@ -150,14 +203,14 @@ export function useCustomerManagement(
 
   const getDeliveryBoyById = useCallback(
     (deliveryBoyId: string): DeliveryBoy | undefined =>
-      allDeliveryBoys.find((boy) => boy.id === deliveryBoyId),
-    [allDeliveryBoys],
+      visibleAllDeliveryBoys.find((boy) => boy.id === deliveryBoyId),
+    [visibleAllDeliveryBoys],
   );
 
   const getCustomerById = useCallback(
     (customerId: string): Customer | undefined =>
-      customers.find((customer) => customer.id === customerId),
-    [customers],
+      visibleCustomers.find((customer) => customer.id === customerId),
+    [visibleCustomers],
   );
 
   const addCustomer = useCallback(
@@ -439,30 +492,32 @@ export function useCustomerManagement(
   );
 
   const counts = useMemo(() => {
-    const activeCount = customers.filter((c) => c.status === 'active').length;
-    const inactiveCount = customers.length - activeCount;
+    const activeCount = visibleCustomers.filter(
+      (c) => c.status === 'active',
+    ).length;
+    const inactiveCount = visibleCustomers.length - activeCount;
     return {
-      total: customers.length,
+      total: visibleCustomers.length,
       active: activeCount,
       inactive: inactiveCount,
-      pendingRequests: requests.length,
+      pendingRequests: visibleRequests.length,
     };
-  }, [customers, requests]);
+  }, [visibleCustomers, visibleRequests]);
 
   return {
     isAuthenticated,
-    customers,
-    requests,
+    customers: visibleCustomers,
+    requests: visibleRequests,
     deliveryBoys,
-    allDeliveryBoys,
-    monthlySubscriptionAmount,
+    allDeliveryBoys: visibleAllDeliveryBoys,
+    monthlySubscriptionAmount: visibleMonthlySubscriptionAmount,
     billingSyncVersion,
-    credentialStatusesByCustomerId,
-    credentialsFeatureAvailable,
+    credentialStatusesByCustomerId: visibleCredentialStatuses,
+    credentialsFeatureAvailable: visibleCredentialsFeatureAvailable,
     counts,
-    loading,
-    refreshing,
-    error,
+    loading: visibleLoading,
+    refreshing: visibleRefreshing,
+    error: visibleError,
     refresh,
     getDeliveryBoyById,
     getCustomerById,
