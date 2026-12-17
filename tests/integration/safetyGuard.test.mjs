@@ -11,12 +11,13 @@ import {
   ORDERED_MIGRATION_SOURCES,
   readEnvLocalSecretsForGuardOnly,
   stageIsolatedSupabaseWorkdir,
+  stripTomlSection,
   SYNTHETIC_E2E_DEFAULTS,
   validateE2eEnvironment,
 } from '../../scripts/lib/localSupabaseEnv.mjs';
 
 describe('Local Supabase integration safety guards & ordered migrations', () => {
-  test('ORDERED_MIGRATION_SOURCES places schema.sql first followed by all 5 migrations in exact order', () => {
+  test('ORDERED_MIGRATION_SOURCES places schema.sql first followed by all 9 migrations in exact order', () => {
     const expectedOrder = [
       path.join('supabase', 'schema.sql'),
       path.join(
@@ -43,6 +44,26 @@ describe('Local Supabase integration safety guards & ordered migrations', () => 
         'supabase',
         'migrations',
         '202612010001_rolling_subscription_billing.sql',
+      ),
+      path.join(
+        'supabase',
+        'migrations',
+        '202612010002_customer_login_and_requests.sql',
+      ),
+      path.join(
+        'supabase',
+        'migrations',
+        '202612010003_rolling_billing_ist_date_alignment.sql',
+      ),
+      path.join(
+        'supabase',
+        'migrations',
+        '202612010004_integrity_and_session_hardening.sql',
+      ),
+      path.join(
+        'supabase',
+        'migrations',
+        '202612170001_least_privilege_grants_hardening.sql',
       ),
     ];
 
@@ -133,7 +154,7 @@ describe('Local Supabase integration safety guards & ordered migrations', () => 
     );
   });
 
-  test('stageIsolatedSupabaseWorkdir removes [functions.admin-login] from isolated config without editing supabase/config.toml', () => {
+  test('stageIsolatedSupabaseWorkdir prepares isolated config without legacy admin-login Edge Function', () => {
     stageIsolatedSupabaseWorkdir(LOCAL_TEST_WORKDIR);
     const stagedConfig = fs.readFileSync(
       path.join(LOCAL_TEST_WORKDIR, 'supabase', 'config.toml'),
@@ -146,7 +167,57 @@ describe('Local Supabase integration safety guards & ordered migrations', () => 
 
     assert.equal(stagedConfig.includes('project_id = "newspaper-local-test"'), true);
     assert.equal(stagedConfig.includes('[functions.admin-login]'), false);
-    assert.equal(originalConfig.includes('[functions.admin-login]'), true);
+    assert.equal(originalConfig.includes('[functions.admin-login]'), false);
+    assert.equal(
+      fs.existsSync(path.resolve(process.cwd(), 'supabase', 'functions', 'admin-login')),
+      false,
+    );
+    assert.equal(
+      stripTomlSection('[functions.admin-login]\nverify_jwt = false\n[auth]\nenabled = true', '[functions.admin-login]'),
+      '[auth]\nenabled = true',
+    );
+  });
+
+  test('202612170001 hardening migration enforces least-privilege grants, trigger revokes, and search_path invariants', () => {
+    const migrationPath = path.resolve(
+      process.cwd(),
+      'supabase',
+      'migrations',
+      '202612170001_least_privilege_grants_hardening.sql',
+    );
+    const sql = fs.readFileSync(migrationPath, 'utf8');
+
+    assert.match(sql, /REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated;/);
+    assert.match(sql, /REVOKE CREATE ON SCHEMA extensions FROM PUBLIC, anon, authenticated/);
+    assert.match(sql, /REVOKE ALL ON TABLE[\s\S]*public\.monthly_payments[\s\S]*FROM PUBLIC, anon, authenticated;/);
+    assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public\s+REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;/);
+
+    const grantStatements = sql.match(/GRANT\s+[\s\S]*?;/gi) ?? [];
+    for (const stmt of grantStatements) {
+      assert.equal(/\b(TRUNCATE|TRIGGER|REFERENCES|DELETE)\b/i.test(stmt), false, `Disallowed grant in: ${stmt}`);
+      assert.equal(/\bTO\s+anon\b/i.test(stmt) && /\bON\s+TABLE\b/i.test(stmt), false, `Disallowed anon table grant in: ${stmt}`);
+    }
+
+    assert.match(sql, /GRANT SELECT \(\s*id,\s*customer_id,\s*is_enabled,\s*last_login_at,\s*created_at,\s*updated_at\s*\) ON TABLE public\.customer_accounts TO authenticated;/);
+
+    // Confirm every SECURITY DEFINER function in schema.sql and migrations declares SET search_path
+    const sqlFiles = [
+      path.resolve(process.cwd(), 'supabase', 'schema.sql'),
+      ...fs
+        .readdirSync(path.resolve(process.cwd(), 'supabase', 'migrations'))
+        .filter((f) => f.endsWith('.sql'))
+        .map((f) => path.resolve(process.cwd(), 'supabase', 'migrations', f)),
+    ];
+
+    for (const file of sqlFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      const definerBlocks = content.match(/CREATE(?:\s+OR\s+REPLACE)?\s+FUNCTION[\s\S]*?LANGUAGE\s+\w+[\s\S]*?AS\s+\$\$/gi) ?? [];
+      for (const block of definerBlocks) {
+        if (/\bSECURITY\s+DEFINER\b/i.test(block)) {
+          assert.match(block, /SET\s+search_path\s*=/i, `Missing SET search_path in ${path.basename(file)}: ${block.slice(0, 120)}`);
+        }
+      }
+    }
   });
 
   test('E2E guard rejects hosted URLs, .env.local secrets, and exposed service_role keys', () => {

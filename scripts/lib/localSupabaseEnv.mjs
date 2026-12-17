@@ -53,6 +53,38 @@ export const ORDERED_MIGRATION_SOURCES = [
     ),
     targetName: '20261201000100_rolling_subscription_billing.sql',
   },
+  {
+    sourceRel: path.join(
+      'supabase',
+      'migrations',
+      '202612010002_customer_login_and_requests.sql',
+    ),
+    targetName: '20261201000200_customer_login_and_requests.sql',
+  },
+  {
+    sourceRel: path.join(
+      'supabase',
+      'migrations',
+      '202612010003_rolling_billing_ist_date_alignment.sql',
+    ),
+    targetName: '20261201000300_rolling_billing_ist_date_alignment.sql',
+  },
+  {
+    sourceRel: path.join(
+      'supabase',
+      'migrations',
+      '202612010004_integrity_and_session_hardening.sql',
+    ),
+    targetName: '20261201000400_integrity_and_session_hardening.sql',
+  },
+  {
+    sourceRel: path.join(
+      'supabase',
+      'migrations',
+      '202612170001_least_privilege_grants_hardening.sql',
+    ),
+    targetName: '20261217000100_least_privilege_grants_hardening.sql',
+  },
 ];
 
 function stripQuotes(raw) {
@@ -189,7 +221,7 @@ export function isDockerDaemonRunning() {
   return probe.status === 0;
 }
 
-function stripTomlSection(tomlContent, sectionHeader) {
+export function stripTomlSection(tomlContent, sectionHeader) {
   const lines = tomlContent.split(/\r?\n/);
   const kept = [];
   let insideTargetSection = false;

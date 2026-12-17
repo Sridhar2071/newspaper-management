@@ -1,2 +1,2 @@
-[functions.admin-login]
-verify_jwt = false
+# Supabase project configuration.
+# Admin authentication uses Supabase Auth (signInWithPassword) verified against public.admin_profiles.
